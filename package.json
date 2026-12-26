@@ -21,14 +21,14 @@
     "highlight.js": "^11.12.0",
     "quasar": "^2.34.0",
     "viewerjs": "^1.15.2",
-    "vue": "^3.5.43",
-    "vue-router": "^5.3.1"
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.6"
   },
   "devDependencies": {
     "@quasar/app-vite": "^3.10.1",
     "@types/node": "^26.6.4",
     "@typescript-eslint/parser": "^8.71.0",
-    "@vitejs/plugin-vue": "^6.0.9",
+    "@vitejs/plugin-vue": "^6.1.2",
     "eslint": "^10.11.0",
     "eslint-plugin-vue": "^10.11.1",
     "husky": "^9.1.7",
@@ -37,7 +37,7 @@
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.71.0",
     "vitest": "^5.0.3",
-    "vue-tsc": "^3.3.11"
+    "vue-tsc": "^3.4.4"
   },
   "engines": {
     "node": ">=22.0.0",
