@@ -1,0 +1,73 @@
+name: Dependency validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend checks and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HUSKY: "0"
+      CI: "true"
+      PLAYWRIGHT_CHROME_CHANNEL: chrome
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Build production SPA
+        run: npm run build
+
+      - name: Verify preinstalled Chrome for browser smoke tests
+        run: google-chrome --version
+
+      - name: Launch production SPA and exercise primary routes
+        run: npm run test:smoke
+
+      - name: Build staging SPA
+        run: npm run build:staging
+
+      - name: Launch staging SPA and exercise primary routes
+        run: npm run test:smoke
+
+      - name: Upload browser failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-validation-logs
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

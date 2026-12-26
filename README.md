@@ -31,7 +31,28 @@ npm run build:staging
 npm run lint
 npm run typecheck
 npm run test:unit
+
+# 浏览器运行验证（先构建，首次需安装 Playwright 的 Chromium）
+npm run build
+npx playwright install --only-shell chromium
+npm run test:smoke
 ```
+
+## 自动依赖更新与 CI
+
+Dependabot 每天检查 npm 依赖及锁文件、每周检查 GitHub Actions 版本。Vue、Quasar、ESLint 和 Vitest 相关依赖分组更新，其他依赖分别创建 PR，便于定位兼容性问题。
+
+所有发往 `main` 的 PR（包括 Dependabot）、main 提交及合并队列都会运行 **Dependency validation / Frontend checks and build**：
+
+1. 使用 Node.js 24、`npm ci` 按锁文件安装依赖；
+2. 执行 ESLint、TypeScript 类型检查和 Vitest 单元测试；
+3. 构建生产和 staging 的 SPA 产物；
+4. 两种产物均通过 Playwright 与 GitHub runner 预装的 Chrome 启动实际页面，使用本地模拟 API 验证 RSS 列表、阅读窗口、全部管理路由、History 路由和移动端导航，捕获页面运行错误。
+
+浏览器测试无需真实后端、连接下载器或生产凭据。失败时自动上传日志和截图，保留 7 天。当前 ESLint 的格式警告不阻止 CI，错误会阻止。
+
+若需要确保失败的依赖 PR 无法合并，请在 GitHub Settings → Rules → Rulesets 或 Branches 中为 `main` 创建分支保护规则，启用 Require a pull request before merging 和 Require status checks to pass，并选择 `Frontend checks and build`，禁止绕过。此设置需要仓库管理员权限。
+
 
 ## 配置
 
