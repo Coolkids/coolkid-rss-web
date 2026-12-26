@@ -11,7 +11,8 @@
     "typecheck": "vue-tsc --noEmit",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:smoke": "node scripts/ci-smoke-test.mjs"
   },
   "dependencies": {
     "@quasar/extras": "^2.1.0",
@@ -31,6 +32,7 @@
     "eslint": "^10.11.0",
     "eslint-plugin-vue": "^10.11.1",
     "husky": "^9.1.7",
+    "playwright": "^1.66.1",
     "sass-embedded": "^1.105.1",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.71.0",
