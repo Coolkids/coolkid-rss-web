@@ -2,6 +2,7 @@
   "name": "coolkid-rss-web",
   "version": "2.0.4",
   "private": true,
+  "type": "module",
   "description": "Responsive RSS management UI built with Vue 3 and Quasar",
   "scripts": {
     "dev": "quasar dev",

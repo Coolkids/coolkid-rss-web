@@ -1,7 +1,7 @@
-const vue = require('eslint-plugin-vue')
-const tseslint = require('typescript-eslint')
+import vue from 'eslint-plugin-vue'
+import tseslint from 'typescript-eslint'
 
-module.exports = [
+export default [
   { ignores: ['dist/**', '.quasar/**', 'node_modules/**', 'public/**', 'src/mock/**'] },
   ...tseslint.configs.recommended,
   ...vue.configs['flat/recommended'],
@@ -9,7 +9,7 @@ module.exports = [
     files: ['**/*.{js,ts,vue}'],
     languageOptions: {
       parserOptions: {
-        parser: require.resolve('@typescript-eslint/parser'),
+        parser: tseslint.parser,
         ecmaVersion: 'latest',
         sourceType: 'module'
       }

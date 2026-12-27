@@ -1,6 +1,6 @@
-const { configure } = require('quasar/wrappers')
+import { configure } from 'quasar/wrappers'
 
-module.exports = configure(function () {
+export default configure(function () {
   return {
     css: ['app.css', '~highlight.js/styles/github.css', '~viewerjs/dist/viewer.css'],
     extras: ['material-icons'],
