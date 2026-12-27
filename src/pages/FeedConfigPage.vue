@@ -145,7 +145,7 @@
               </div>
               <q-input v-model.number="form.retentionMonths" outlined clearable type="number" min="1" step="1"
                        label="数据保存时间" suffix="个月" placeholder="无限" :disable="busy || sorting"
-                       hint="留空为无限。更新后按发布时间删除过期内容，包括星标。"
+                       hint="留空为无限。更新时删除过期条目（含星标）及关联下载日志。"
                        :rules="[validRetention]" lazy-rules/>
               <div class="interval-presets"><span>保存期限</span>
                 <q-btn v-for="months in [3, 6, 12, null]" :key="months ?? 'forever'" flat
@@ -300,7 +300,7 @@ async function saveFeed() {
 async function deleteFeed() {
   if (busy.value || form.value.feedId == null) return
   const feedId = form.value.feedId
-  if (!(await confirmAction('删除订阅？', '将移除「' + (saved.value.feedName || '未命名订阅') + '」，此操作无法撤销。', '删除订阅', true))) return
+  if (!(await confirmAction('删除订阅？', '将移除「' + (saved.value.feedName || '未命名订阅') + '」及其全部条目、星标和下载日志。仅绑定此订阅的规则将停用。此操作无法撤销。', '删除订阅', true))) return
   deleting.value = true
   try {
     await api.feeddelete({feedId});

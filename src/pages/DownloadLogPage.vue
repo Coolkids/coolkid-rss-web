@@ -1,6 +1,7 @@
 <template>
   <section class="workspace-page log-page">
     <PageHeading title="下载日志" subtitle="每一次下载，都有迹可循。" eyebrow="下载记录">
+      <q-btn flat color="negative" icon="delete_outline" label="清理历史数据" :disable="loading || cleaning" @click="openCleanup"/>
       <q-btn outline color="primary" icon="refresh" label="刷新记录" :loading="loading" @click="load"/>
     </PageHeading>
     <section class="workspace-panel log-filters" aria-label="日志筛选">
@@ -92,6 +93,34 @@
       </footer>
     </section>
 
+    <q-dialog v-model="cleanupOpen" :persistent="cleaning">
+      <q-card class="workspace-dialog cleanup-dialog">
+        <header class="dialog-heading">
+          <h2>清理历史数据</h2>
+          <q-btn v-close-popup flat round icon="close" aria-label="关闭清理窗口" :disable="cleaning"/>
+        </header>
+        <div class="dialog-body q-gutter-y-md">
+          <q-select
+            v-model="cleanupFeed" outlined emit-value map-options :options="cleanupOptions"
+            label="订阅范围" :disable="cleaning"
+          />
+          <q-input
+            v-model="before" outlined type="date" label="清理此日期之前的日志" stack-label
+            :max="today" :disable="cleaning" hint="按北京时间计算，保留所选日期当天的日志。"
+          />
+          <p v-if="before > today" role="alert" class="text-negative">截止日期不能晚于今天。</p>
+          <p>将永久删除所选范围内的下载日志，忽略页面上的其他筛选条件。订阅条目、下载状态和文件均会保留。</p>
+        </div>
+        <footer class="dialog-actions">
+          <q-btn v-close-popup flat label="取消" color="grey-7" :disable="cleaning"/>
+          <q-btn
+            unelevated color="negative" label="确认清理" :loading="cleaning"
+            :disable="!cleanupFeed || !before || before > today" @click="cleanLogs"
+          />
+        </footer>
+      </q-card>
+    </q-dialog>
+
     <q-dialog v-model="detailOpen" :maximized="$q.screen.lt.md">
       <q-card class="workspace-dialog log-detail">
         <header class="dialog-heading"><h2>下载详情</h2>
@@ -136,7 +165,7 @@ import api from '@/services/api'
 import type {DownloadLog, Feed} from '@/models/domain'
 import PageHeading from '@/components/PageHeading.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import {localDate} from '@/utils/ui'
+import {localDate, notify} from '@/utils/ui'
 
 const $q = useQuasar()
 const defaultFilters = () => ({
@@ -163,6 +192,39 @@ const columns: QTableColumn<DownloadLog>[] = [
   {name: 'dlDate', label: '下载时间', field: 'dlDate', align: 'left'},
   {name: 'actions', label: '操作', field: () => '', align: 'right'}
 ]
+const cleanupOpen = ref(false), cleaning = ref(false)
+const cleanupFeed = ref(''), before = ref(''), today = ref('')
+const cleanupOptions = computed(() => [
+  {label: '全部订阅', value: '*'},
+  ...feeds.value.filter(feed => feed.feedId != null).map(feed => ({label: feed.feedName, value: String(feed.feedId)}))
+])
+
+function openCleanup() {
+  cleanupFeed.value = cleanupOptions.value.find(option => option.value === String(applied.value.feedId))?.value || ''
+  const date = new Date()
+  const format = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Shanghai'})
+  today.value = format.format(date)
+  date.setUTCDate(date.getUTCDate() - 90)
+  before.value = format.format(date)
+  cleanupOpen.value = true
+}
+
+async function cleanLogs() {
+  if (cleaning.value || !cleanupFeed.value || !before.value || before.value > today.value) return
+  cleaning.value = true
+  try {
+    const response = await api.cleanDownLog({feedId: cleanupFeed.value, before: before.value})
+    cleanupOpen.value = false
+    notify('已清理 ' + response.data + ' 条下载日志')
+    page.value = 1
+    await load()
+  } catch {
+    notify('清理失败，请稍后重试', 'negative')
+  } finally {
+    cleaning.value = false
+  }
+}
+
 let requestId = 0
 
 function showDetail(row: DownloadLog) {
@@ -250,6 +312,15 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.cleanup-dialog {
+  width: 460px;
+}
+
+.log-page :deep(.workspace-heading__actions) {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
 .log-filters {
   margin-bottom: 24px;
 }

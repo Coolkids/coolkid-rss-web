@@ -21,6 +21,7 @@ const api = {
   dldelete: (params: { dlId?: number | string }) => unwrap(http.get('/dl/delete', { params })),
   dlrecord: (data: Record<string, unknown>) => unwrap(http.post('/dl/download', data)),
   getDownLog: (data: Record<string, unknown>) => unwrap(http.post<ApiResponse<PageResult<DownloadLog>>>('/dl/log', data)),
+  cleanDownLog: (params: { feedId: string; before: string }) => unwrap(http.post<ApiResponse<number>>('/dl/log/cleanup', null, { params })),
   rulelist: (data: Record<string, unknown>) => unwrap(http.post<ApiResponse<Rule[]>>('/rule/list', data)),
   ruleitem: (params: { ruleId?: number | string }) => unwrap(http.get<ApiResponse<Feed[]>>('/rule/item', { params })),
   ruletest: (data: Record<string, unknown>) => unwrap(http.post<ApiResponse<RssRecord[]>>('/rule/testRule', data)),
