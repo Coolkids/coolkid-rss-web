@@ -25,7 +25,7 @@ const types = {
 const feed = {
   feedId: '9007199254740993', feedName: 'CI fixture feed',
   feedUrl: 'https://example.invalid/feed', feedType: 'OTHER',
-  feedCrontab: 30, status: 1, sortOn: 1, unRead: 1,
+  feedCrontab: 30, status: 1, sortOn: 1,
 };
 const record = {
   recordId: '9007199254740995', feedId: feed.feedId, feedName: feed.feedName,
@@ -39,7 +39,6 @@ const fixtures = new Map([
   ['POST /feed/getFeedRecord', pageResult([record])],
   ['GET /dl/list', []],
   ['POST /dl/log', pageResult([])],
-  ['POST /anitopyTmdbMiss/page', pageResult([])],
   ['POST /rule/list', []],
   ['GET /feed/readRecord', null],
 ]);
@@ -54,6 +53,11 @@ const server = createServer(async (req, res) => {
       const endpoint = req.method + ' ' + pathname.slice('/coolkid-rss/api'.length);
       requests.push(endpoint);
       req.resume();
+      if (endpoint === 'GET /feed/unread') {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        res.write('data: ' + JSON.stringify({ [feed.feedId]: 7 }) + '\n\n');
+        return;
+      }
       if (!fixtures.has(endpoint)) {
         res.writeHead(404).end('Unexpected API endpoint');
         return;
@@ -123,6 +127,7 @@ try {
   await page.waitForURL('**/rss');
   await page.getByRole('heading', { name: 'Feed 浏览', exact: true }).waitFor();
   await page.getByRole('button', { name: '阅读：CI fixture record' }).waitFor();
+  await page.locator('.source-count:visible').filter({ hasText: '7' }).first().waitFor();
   assert(requests.includes('GET /feed/getFeedList'));
   assert(requests.includes('POST /feed/getFeedRecord'));
   await page.getByRole('button', { name: '阅读：CI fixture record' }).click();
@@ -136,7 +141,6 @@ try {
     ['/rules', '规则管理', 'POST /rule/list'],
     ['/downloaders', '下载工具', 'GET /dl/list'],
     ['/download-logs', '下载日志', 'POST /dl/log'],
-    ['/tmdb-misses', 'TMDB 未匹配', 'POST /anitopyTmdbMiss/page'],
   ];
   for (const [path, title, api] of routes) {
     const response = page.waitForResponse(r => r.request().method() + ' ' +
@@ -144,6 +148,13 @@ try {
     await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
     await page.getByRole('heading', { name: title, exact: true }).waitFor();
     await response;
+    if (path === "/feeds") {
+      const months = page.getByLabel("数据保存时间");
+      await page.getByRole("button", { name: "6 个月", exact: true }).click();
+      assert.equal(await months.inputValue(), "6");
+      await page.getByRole("button", { name: "无限", exact: true }).click();
+      assert.equal(await months.inputValue(), "");
+    }
   }
 
   // Verify responsive route/navigation mounts without changing application code.

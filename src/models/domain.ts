@@ -26,6 +26,7 @@ export interface Feed {
   feedLastUpdate?: string
   feedNextUpdate?: string
   feedCrontab: number
+  retentionMonths?: number | null
   status: number
   sortOn?: number
   unRead?: number
@@ -120,16 +121,6 @@ export interface DownloadLog {
   dlDate?: string
 }
 
-export interface AnitopyTmdbMiss {
-  missId: number | string
-  recordId?: number | string
-  feedId?: number | string
-  recordTitle: string
-  anitopyResult?: Record<string, unknown>
-  firstSeenAt?: string
-  lastSeenAt?: string
-  seenCount?: number
-}
 
 export interface PageResult<T> {
   records: T[]

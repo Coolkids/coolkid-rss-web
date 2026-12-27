@@ -143,6 +143,17 @@
                        :label="minutes < 60 ? minutes + ' 分钟' : minutes / 60 + ' 小时'" :disable="busy || sorting"
                        @click="form.feedCrontab = minutes"/>
               </div>
+              <q-input v-model.number="form.retentionMonths" outlined clearable type="number" min="1" step="1"
+                       label="数据保存时间" suffix="个月" placeholder="无限" :disable="busy || sorting"
+                       hint="留空为无限。更新后按发布时间删除过期内容，包括星标。"
+                       :rules="[validRetention]" lazy-rules/>
+              <div class="interval-presets"><span>保存期限</span>
+                <q-btn v-for="months in [3, 6, 12, null]" :key="months ?? 'forever'" flat
+                       :color="(form.retentionMonths || null) === months ? 'primary' : 'grey-7'"
+                       :aria-pressed="(form.retentionMonths || null) === months"
+                       :label="months ? months + ' 个月' : '无限'" :disable="busy || sorting"
+                       @click="form.retentionMonths = months"/>
+              </div>
               <dl v-if="form.feedId != null" class="meta-grid feed-timing">
                 <div>
                   <dt>上次更新</dt>
@@ -200,6 +211,8 @@ const enabled = computed({
 })
 const enabledCount = computed(() => feeds.value.filter(feed => feed.status === 1).length)
 const visibleFeeds = computed(() => sorting.value ? feeds.value : feeds.value.filter(feed => (feed.feedName + '\n' + feed.feedUrl).toLowerCase().includes((keywords.value || '').trim().toLowerCase())))
+const validRetention = (value: unknown) => value == null || value === '' ||
+    (Number.isInteger(Number(value)) && Number(value) > 0 && Number(value) <= 2147483647) || '请输入正整数或留空'
 const validInterval = (value: unknown) => (Number.isInteger(Number(value)) && Number(value) >= 1) || '请输入至少 1 分钟的整数'
 
 async function showEditor() {
@@ -260,7 +273,7 @@ async function load() {
 async function saveFeed() {
   if (busy.value || sorting.value) return
   saving.value = true
-  const payload = {...form.value, feedName: form.value.feedName.trim(), feedUrl: form.value.feedUrl.trim()}
+  const payload = {...form.value, retentionMonths: form.value.retentionMonths || null, feedName: form.value.feedName.trim(), feedUrl: form.value.feedUrl.trim()}
   const previousIds = new Set(feeds.value.map(feed => String(feed.feedId)))
   try {
     await api.feedSave(payload)

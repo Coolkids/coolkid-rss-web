@@ -4,7 +4,11 @@
     <div class="reader-layout">
       <aside class="workspace-panel reader-sources" aria-label="订阅来源">
         <div class="panel-heading"><h2>订阅来源 <span class="count-tag">{{ feeds.length }}</span></h2>
-          <q-icon name="rss_feed" color="grey-5" size="20px"/>
+          <q-btn flat round dense color="grey-7" icon="done_all" aria-label="将所有订阅源标记为已读"
+                 :loading="markingAll && markingEveryFeed" :disable="markingAll || sourcesLoading || !feeds.length"
+                 @click="markAllRead(true)">
+            <q-tooltip>将所有订阅源标记为已读</q-tooltip>
+          </q-btn>
         </div>
         <div v-if="sourcesLoading" class="q-pa-md" role="status" aria-label="正在加载订阅">
           <q-skeleton v-for="i in 3" :key="i" height="46px" class="q-mb-sm"/>
@@ -80,8 +84,8 @@
                   <q-tooltip>{{ filters.feedId === 0 ? '刷新列表' : '更新订阅' }}</q-tooltip>
                 </q-btn>
                 <q-btn class="reader-action-btn" flat round dense color="grey-7" icon="done_all"
-                       aria-label="全部标记已读" :loading="markingAll"
-                       :disable="markingAll || loading || !records.length" @click="markAllRead">
+                       aria-label="全部标记已读" :loading="markingAll && !markingEveryFeed"
+                       :disable="markingAll || loading || !records.length" @click="markAllRead()">
                   <q-tooltip>全部标记已读</q-tooltip>
                 </q-btn>
               </div>
@@ -162,8 +166,8 @@
         <q-tooltip>{{ filters.feedId === 0 ? '刷新列表' : '更新订阅' }}</q-tooltip>
       </q-btn>
       <q-btn class="reader-action-btn" flat round dense color="grey-7" icon="done_all"
-             aria-label="全部标记已读" :loading="markingAll"
-             :disable="markingAll || loading || !records.length" @click="markAllRead">
+             aria-label="全部标记已读" :loading="markingAll && !markingEveryFeed"
+             :disable="markingAll || loading || !records.length" @click="markAllRead()">
         <q-tooltip>全部标记已读</q-tooltip>
       </q-btn>
     </div>
@@ -368,6 +372,7 @@ import DOMPurify from 'dompurify'
 import hljs from 'highlight.js/lib/core'
 import diff from 'highlight.js/lib/languages/diff'
 import Viewer from 'viewerjs'
+import http from '@/services/http'
 import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
 import {onBeforeRouteLeave} from 'vue-router'
 import {useQuasar} from 'quasar'
@@ -391,6 +396,7 @@ const filters = reactive(defaultFilters()), filterDraft = reactive(defaultFilter
 const searchText = ref<string | null>('')
 const records = ref<RssRecord[]>([]), feeds = ref<Feed[]>([]), downloaders = ref<Downloader[]>([])
 const loading = ref(true), loadingMore = ref(false), loadError = ref(false), moreError = ref(false)
+const markingEveryFeed = ref(false)
 const refreshing = ref(false), markingAll = ref(false), sourcesLoading = ref(false), sourcesError = ref(false),
     toolsLoading = ref(false), toolsError = ref(false)
 const filtersOpen = ref(false), detailOpen = ref(false), downloadOpen = ref(false), downloading = ref(false)
@@ -489,7 +495,7 @@ const mediaInfoVisible = computed(() => mediaInfoEntries.value.length > 0 || tmd
 const mediaInfoCaption = computed(() => {
   const count = mediaInfoEntries.value.length
   if (tmdbMediaInfo.value) return 'TMDB 详情'
-  if (isMovieRecord.value) return count ? `${count} 项信息 · 未匹配 TMDB` : '未匹配 TMDB'
+  if (isMovieRecord.value && !count) return '影视信息'
   return `${count} 项信息`
 })
 const tmdbGalleryRef = ref<HTMLElement | null>(null)
@@ -662,7 +668,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 function unreadCount(feed: Feed) {
-  const count = Number(feed.unRead)
+  const count = Number(unreadCounts.value[String(feed.feedId)])
   return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0
 }
 
@@ -679,28 +685,15 @@ function recordFeed(record: RssRecord | null | undefined) {
   return selectedFeed.value
 }
 
-function decreaseUnread(record: RssRecord) {
-  const feed = recordFeed(record)
-  if (feed) feed.unRead = Math.max(0, unreadCount(feed) - 1)
-}
-
-function clearUnread() {
-  if (filters.feedId == 0) {
-    feeds.value.forEach(feed => {
-      feed.unRead = 0
-    })
-    return
-  }
-  const feed = selectedFeed.value
-  if (feed) feed.unRead = 0
-}
+let unreadStream: EventSource
+const unreadCounts = ref<Record<string, number>>({})
 
 async function loadSources() {
   sourcesLoading.value = true;
   sourcesError.value = false
   try {
     feeds.value = (await api.getFeedList({full: false})).data || []
-    if(filters.feedId == 0){
+    if (filters.feedId == 0 && feeds.value.length) {
       filters.feedId = feeds.value[0].feedId ?? "123123"
     }
   } catch {
@@ -860,7 +853,6 @@ async function openRecord(record: RssRecord) {
   try {
     await api.readRecord({recordId: record.recordId});
     record.recordReadate = new Date().toISOString()
-    decreaseUnread(record)
     if (filters.unread) removeVisible(record)
   } catch {
     notify('已读状态更新失败，关闭后可重新打开重试', 'negative')
@@ -885,13 +877,17 @@ async function toggleFavorite(record: RssRecord) {
   }
 }
 
-async function markAllRead() {
-  if (markingAll.value || !(await confirmAction('全部标记为已读？', '将「' + selectedFeedName.value + '」中的内容标记为已读，不限于当前日期和关键词筛选结果。', '全部标记已读'))) return
+async function markAllRead(everyFeed = false) {
+  if (markingAll.value) return
+  const feedId = filters.feedId
+  const scope = everyFeed ? '所有订阅源' : '「' + selectedFeedName.value + '」'
+  if (!(await confirmAction('全部标记为已读？', '将' + scope + '中的内容标记为已读，不限于当前日期和关键词筛选结果。', '全部标记已读'))) return
+  markingEveryFeed.value = everyFeed
   markingAll.value = true
   try {
-    await api.allRead({feedId: filters.feedId});
-    clearUnread()
-    await Promise.all([reload(), loadSources()]);
+    if (everyFeed) await api.markAllFeedsRead()
+    else await api.allRead({feedId})
+    await reload()
     notify('已全部标记为已读')
   } catch {
     notify('标记失败，请重试', 'negative')
@@ -945,6 +941,10 @@ async function downloadRecord() {
 
 onBeforeRouteLeave(() => !downloading.value)
 onMounted(() => {
+  unreadStream = new EventSource(http.getUri({url: '/feed/unread'}), {withCredentials: true})
+  unreadStream.onmessage = event => {
+    unreadCounts.value = JSON.parse(event.data)
+  }
   lastScrollTop = window.scrollY
   window.addEventListener('scroll', updateToolbarVisibility, {passive: true})
   window.addEventListener('resize', updateScrollTopVisibility)
@@ -953,6 +953,7 @@ onMounted(() => {
   void loadTools();
 })
 onBeforeUnmount(() => {
+  unreadStream.close()
   window.removeEventListener('scroll', updateToolbarVisibility)
   window.removeEventListener('resize', updateScrollTopVisibility)
   destroyTmdbViewer()
