@@ -1,0 +1,78 @@
+name: Publish release
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check project version and generate changelog
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 scripts/prepare-release.py
+      - uses: actions/setup-node@v7
+        if: steps.version.outputs.tag
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Test and package production SPA
+        if: steps.version.outputs.tag
+        env:
+          HUSKY: "0"
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm run test:unit
+          npm run build
+          test -s dist/spa/index.html
+          (cd dist/spa && zip -qr "../../coolkid-rss-web-$TAG.zip" .)
+      - uses: actions/upload-artifact@v7
+        if: steps.version.outputs.tag
+        with:
+          name: release
+          path: |
+            release-notes.md
+            coolkid-rss-web-${{ steps.version.outputs.tag }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: needs.build.outputs.tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release
+      - name: Create tag and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          test -s "coolkid-rss-web-$TAG.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists."
+            exit 0
+          fi
+          gh release create "$TAG" "coolkid-rss-web-$TAG.zip" \
+            --target "$GITHUB_SHA" --title "$TAG" --notes-file release-notes.md

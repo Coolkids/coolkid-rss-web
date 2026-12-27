@@ -2,6 +2,12 @@
 
 基于 Vue 3、TypeScript、Quasar 和 Vite 的响应式 RSS 阅读与自动下载管理界面。桌面端和移动端共用同一套路由、业务逻辑和 API 代码。
 
+## 自动发布
+
+推送到 `main` 时，若 `package.json` 顶层 `version` 发生变化，GitHub Actions 会运行类型检查、单元测试和生产构建。请同步更新 `package-lock.json`。例如版本 `2.0.5` 会生成标签 `v2.0.5`，Release 附件为 `coolkid-rss-web-v2.0.5.zip`，解压后根目录即含 `index.html`。
+
+[发布流程](.github/workflows/release.yml) 在构建成功后使用内置的 `GITHUB_TOKEN` 创建标签和 Release。更新日志列出上一个可达版本标签之后至本次推送末尾的全部提交，包含标题、短 SHA 链接和完整对比链接。已有标签不会被移动，已发布的版本不会被覆盖。
+
 ## 环境要求
 
 - Node.js 22 或更高版本（推荐当前 LTS）
