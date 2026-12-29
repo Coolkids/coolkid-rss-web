@@ -33,10 +33,18 @@ const record = {
   recordPubdate: '2026-12-25 12:00:00', recordReadate: null,
   recordFav: 0, recordIsdl: 0,
 };
+const emptyRecord = {
+  ...record, recordId: '9007199254740996', recordTitle: 'CI empty record',
+  recordDescription: '',
+};
+const sanitizedRecord = {
+  ...record, recordId: '9007199254740997', recordTitle: 'CI sanitized record',
+  recordDescription: '<p> </p><script>window.__rssUnsafeScript = true</script>',
+};
 const pageResult = records => ({ records, total: String(records.length), pages: '1', current: '1', size: '20' });
 const fixtures = new Map([
   ['GET /feed/getFeedList', [feed]],
-  ['POST /feed/getFeedRecord', pageResult([record])],
+  ['POST /feed/getFeedRecord', pageResult([record, emptyRecord, sanitizedRecord])],
   ['GET /dl/list', []],
   ['POST /dl/log', pageResult([])],
   ['POST /rule/list', []],
@@ -126,7 +134,16 @@ try {
   await page.goto(origin + '/', { waitUntil: 'domcontentloaded' });
   await page.waitForURL('**/rss');
   await page.getByRole('heading', { name: 'Feed 浏览', exact: true }).waitFor();
-  await page.getByRole('button', { name: '阅读：CI fixture record' }).waitFor();
+  const fixtureButton = page.getByRole('button', { name: '阅读：CI fixture record' });
+  await fixtureButton.waitFor();
+  assert.equal((await fixtureButton.locator('.record-excerpt').textContent()).trim(), 'CI fixture body');
+  const emptyButton = page.getByRole('button', { name: '阅读：CI empty record' });
+  await emptyButton.waitFor();
+  assert.equal(await emptyButton.locator('.record-excerpt').count(), 0);
+  const sanitizedButton = page.getByRole('button', { name: '阅读：CI sanitized record' });
+  await sanitizedButton.waitFor();
+  assert.equal((await sanitizedButton.locator('.record-excerpt').textContent()).trim(), '');
+  assert.equal(await page.evaluate(() => window.__rssUnsafeScript), undefined);
   await page.locator('.source-count:visible').filter({ hasText: '7' }).first().waitFor();
   assert(requests.includes('GET /feed/getFeedList'));
   assert(requests.includes('POST /feed/getFeedRecord'));
