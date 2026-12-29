@@ -547,7 +547,7 @@ function scrollToTop() {
 }
 
 function excerpt(description: string) {
-  return (DOMPurify.sanitize(description, {RETURN_DOM_FRAGMENT: true}).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 180)
+  return (DOMPurify.sanitize(description, {RETURN_DOM_FRAGMENT: true})?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 180)
 }
 
 function formatPatchSize(size?: number) {
