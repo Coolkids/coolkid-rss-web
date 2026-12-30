@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "@quasar/app-vite": "^3.11.0",
-    "@types/node": "^26.6.4",
+    "@types/node": "^26.6.12",
     "@typescript-eslint/parser": "^8.77.0",
     "@vitejs/plugin-vue": "^6.1.2",
     "eslint": "^10.17.0",
